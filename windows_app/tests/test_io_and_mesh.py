@@ -15,7 +15,7 @@ def test_tin_mesh_is_clipped():
     pts=np.array([[0,0,1],[2,0,1],[2,2,1],[0,2,1]],float)
     s=build_surface(pts,"0 0\n1 0\n1 2\n0 2")
     v,f=clipped_tin_mesh(s)
-    area=sum(.5*abs(np.cross(v[b,:2]-v[a,:2],v[c,:2]-v[a,:2])) for a,b,c in f)
+    area=sum(0.5*abs((v[b,0]-v[a,0])*(v[c,1]-v[a,1])-(v[b,1]-v[a,1])*(v[c,0]-v[a,0])) for a,b,c in f)
     assert abs(area-2.)<1e-8
 
 def test_quality_stats():
