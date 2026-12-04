@@ -166,9 +166,9 @@ private struct ContourView: View {
                     if contour.count>2 {path.addLine(to:b.screen(contour[0].x,contour[0].y,size))}
                     ctx.stroke(path,with:.color(.orange),lineWidth:2)
                 }
-            }.contentShape(Rectangle()).onTapGesture { location in
-                let p=b.world(location,geo.size);contour.append(SIMD2<Float>(p.x,p.y))
-            }
+            }.contentShape(Rectangle()).gesture(SpatialTapGesture().onEnded { value in
+                let p=b.world(value.location,geo.size);contour.append(SIMD2<Float>(p.x,p.y))
+            })
         }
     }
 }
