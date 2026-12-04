@@ -5,17 +5,41 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Validate Xcode project
-        run: plutil -lint ios_scanner/MineVolumeScanner.xcodeproj/project.pbxproj
-      - name: Show Xcode version
-        run: xcodebuild -version
-      - name: Build iOS Simulator app
+
+      - name: Select Xcode 26.3
+        shell: bash
         run: |
+          set -euo pipefail
+          XCODE_APP="/Applications/Xcode_26.3.app"
+          if [[ ! -d "$XCODE_APP" ]]; then
+            echo "Xcode 26.3 was not found on this runner."
+            ls -1 /Applications | grep -E '^Xcode' || true
+            exit 1
+          fi
+          sudo xcode-select --switch "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Validate Xcode project and scheme
+        shell: bash
+        run: |
+          set -euo pipefail
+          plutil -lint ios_scanner/MineVolumeScanner.xcodeproj/project.pbxproj
+          plutil -lint ios_scanner/MineVolumeScanner/Info.plist
+          xcodebuild -list -project ios_scanner/MineVolumeScanner.xcodeproj
+
+      - name: Build iOS Simulator app
+        shell: bash
+        run: |
+          set -euo pipefail
           xcodebuild \
             -project ios_scanner/MineVolumeScanner.xcodeproj \
             -scheme MineVolumeScanner \
@@ -24,8 +48,10 @@ jobs:
             -configuration Debug \
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO build
+
       - name: Upload simulator app
         uses: actions/upload-artifact@v4
         with:
           name: MineVolume-iOS-Simulator
           path: build/DerivedData/Build/Products/Debug-iphonesimulator/MineVolumeScanner.app
+          if-no-files-found: error
