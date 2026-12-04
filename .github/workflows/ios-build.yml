@@ -1,0 +1,26 @@
+name: iOS Simulator Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build iOS Simulator app
+        run: |
+          xcodebuild \
+            -project ios_scanner/MineVolumeScanner.xcodeproj \
+            -scheme MineVolumeScanner \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: MineVolume-iOS-Simulator
+          path: build/DerivedData/Build/Products/Debug-iphonesimulator/MineVolumeScanner.app
