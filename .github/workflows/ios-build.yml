@@ -7,9 +7,11 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Validate Xcode project
+        run: plutil -lint ios_scanner/MineVolumeScanner.xcodeproj/project.pbxproj
       - name: Show Xcode version
         run: xcodebuild -version
       - name: Build iOS Simulator app
