@@ -20,14 +20,13 @@ jobs:
           set -euo pipefail
           echo "Runner architecture: $(uname -m)"
           [[ "$(uname -m)" == "x86_64" ]] || { echo "Expected Intel x86_64 runner"; exit 1; }
-          echo "Installed Xcode applications:"
           ls -1d /Applications/Xcode*.app || true
           if [[ -d "/Applications/Xcode_16.4.app" ]]; then
             XCODE_APP="/Applications/Xcode_16.4.app"
           elif [[ -d "/Applications/Xcode_16.3.app" ]]; then
             XCODE_APP="/Applications/Xcode_16.3.app"
           else
-            echo "No Xcode 16.x installation found; refusing to fall back to the crashing Xcode 26.x."
+            echo "No Xcode 16.x installation found."
             exit 1
           fi
           sudo xcode-select --switch "$XCODE_APP/Contents/Developer"
@@ -38,14 +37,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p build/diagnostics
           plutil -lint ios_scanner/MineVolumeScanner.xcodeproj/project.pbxproj
           plutil -lint ios_scanner/MineVolumeScanner/Info.plist
           xcodebuild -list -project ios_scanner/MineVolumeScanner.xcodeproj
 
-      - name: Build iOS Simulator app
+      - name: Diagnose build settings
         shell: bash
         run: |
-          set -euo pipefail
+          set +e
+          xcodebuild -showBuildSettings \
+            -project ios_scanner/MineVolumeScanner.xcodeproj \
+            -scheme MineVolumeScanner \
+            -sdk iphonesimulator > build/diagnostics/build-settings.log 2>&1
+          result=$?
+          echo "showBuildSettings exit code: $result"
+          tail -n 80 build/diagnostics/build-settings.log || true
+          exit "$result"
+
+      - name: Build iOS Simulator app and capture crash report
+        shell: bash
+        run: |
+          set +e
           xcodebuild \
             -project ios_scanner/MineVolumeScanner.xcodeproj \
             -scheme MineVolumeScanner \
@@ -54,8 +67,34 @@ jobs:
             -configuration Debug \
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO build
+          result=$?
+          echo "xcodebuild build exit code: $result"
+          REPORT_DIR="$HOME/Library/Logs/DiagnosticReports"
+          mkdir -p build/diagnostics
+          if [[ -d "$REPORT_DIR" ]]; then
+            find "$REPORT_DIR" -maxdepth 1 -type f -mmin -20 \
+              \( -iname '*xcodebuild*.crash' -o -iname '*swift*.crash' \) \
+              -print -exec cp {} build/diagnostics/ \;
+          fi
+          echo "Diagnostic files:"
+          ls -lah build/diagnostics || true
+          for report in build/diagnostics/*.crash; do
+            [[ -f "$report" ]] || continue
+            echo "===== $report ====="
+            sed -n '1,240p' "$report"
+          done
+          exit "$result"
+
+      - name: Upload Xcode crash diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MineVolume-Xcode-Diagnostics
+          path: build/diagnostics/
+          if-no-files-found: warn
 
       - name: Upload simulator app
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: MineVolume-iOS-Simulator
