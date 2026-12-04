@@ -1,0 +1,9 @@
+numpy>=1.26,<3
+scipy>=1.11
+shapely>=2.0
+streamlit>=1.40
+plotly>=5.20
+laspy[lazrs]>=2.5
+plyfile>=1.0
+reportlab>=4.0
+ezdxf>=1.3
