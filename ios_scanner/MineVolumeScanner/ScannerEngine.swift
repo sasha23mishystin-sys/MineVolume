@@ -36,6 +36,12 @@ final class ScannerEngine: NSObject, ObservableObject, ARSessionDelegate {
         session.delegate = self
     }
 
+    func pointSnapshot() -> [SIMD3<Float>] {
+        lock.lock()
+        defer { lock.unlock() }
+        return points
+    }
+
     func checkDeviceSupport() {
         guard ARWorldTrackingConfiguration.isSupported else {
             alert("Устройство не поддерживает ARWorldTracking.")
