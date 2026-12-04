@@ -14,16 +14,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Confirm runner architecture and select Xcode
+      - name: Confirm runner architecture and select stable Xcode
         shell: bash
         run: |
           set -euo pipefail
           echo "Runner architecture: $(uname -m)"
           [[ "$(uname -m)" == "x86_64" ]] || { echo "Expected Intel x86_64 runner"; exit 1; }
-          XCODE_APP="/Applications/Xcode_26.3.app"
-          if [[ ! -d "$XCODE_APP" ]]; then
-            echo "Xcode 26.3 was not found on this runner."
-            ls -1 /Applications | grep -E '^Xcode' || true
+          echo "Installed Xcode applications:"
+          ls -1d /Applications/Xcode*.app || true
+          if [[ -d "/Applications/Xcode_16.4.app" ]]; then
+            XCODE_APP="/Applications/Xcode_16.4.app"
+          elif [[ -d "/Applications/Xcode_16.3.app" ]]; then
+            XCODE_APP="/Applications/Xcode_16.3.app"
+          else
+            echo "No Xcode 16.x installation found; refusing to fall back to the crashing Xcode 26.x."
             exit 1
           fi
           sudo xcode-select --switch "$XCODE_APP/Contents/Developer"
